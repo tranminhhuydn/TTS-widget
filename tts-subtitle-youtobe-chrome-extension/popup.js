@@ -439,8 +439,10 @@ function updateEditorScrollMarker(activeCard){
   track.style.top=trackTop+"px";
   track.style.height=trackHeight+"px";
   if(!activeCard||panel.scrollHeight<=panel.clientHeight+1||trackHeight<=18){marker.hidden=true;return;}
-  const list=$("editorCueList");
-  const cuePosition=(list.offsetTop+activeCard.offsetTop+activeCard.offsetHeight/2)/panel.scrollHeight;
+  const panelRect=panel.getBoundingClientRect();
+  const cardRect=activeCard.getBoundingClientRect();
+  const cueContentY=panel.scrollTop+cardRect.top-panelRect.top-panel.clientTop+activeCard.offsetHeight/2;
+  const cuePosition=cueContentY/panel.scrollHeight;
   const markerTop=Math.max(0,Math.min(trackHeight-18,cuePosition*trackHeight-9));
   marker.hidden=false;
   marker.style.top=markerTop+"px";
