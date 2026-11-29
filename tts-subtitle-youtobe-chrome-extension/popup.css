@@ -159,3 +159,9 @@ body{height:600px;overflow:hidden}
 .editor-cue.is-playing .editor-cue-top strong{color:#8a6410}
 .editor-cue-actions .cue-pause{border-color:#e9d28a;background:#fffdf3;color:#8a6410}
 .editor-cue-actions .cue-pause:hover{background:#fff2bf}
+
+/* Dau vang nhat tren thanh cuon cho biet vi tri do phu de dang phat. */
+#editorPanel{position:relative}
+.editor-scroll-track{position:absolute;right:2px;width:5px;border-radius:5px;background:#edf0f5;pointer-events:none;z-index:8}
+.editor-scroll-marker{position:absolute;left:-1px;width:7px;height:18px;border:1px solid #e4c75e;border-radius:5px;background:#fff0a8;box-shadow:0 0 0 2px #fff8d9a8;pointer-events:none}
+.editor-scroll-marker[hidden]{display:none}
