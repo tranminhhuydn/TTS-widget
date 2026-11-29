@@ -428,6 +428,23 @@ function renderEditorCues(){
   });
 }
 let editorPlaybackPoll=null,editorPlaybackRequestPending=false;
+function updateEditorScrollMarker(activeCard){
+  const panel=$("editorPanel");
+  if(!panel)return;
+  let track=$("editorScrollTrack"),marker=$("editorScrollMarker");
+  if(!track){track=document.createElement("div");track.id="editorScrollTrack";track.className="editor-scroll-track";track.setAttribute("aria-hidden","true");panel.append(track);}
+  if(!marker){marker=document.createElement("div");marker.id="editorScrollMarker";marker.className="editor-scroll-marker";track.append(marker);}
+  const trackTop=panel.scrollTop+5;
+  const trackHeight=Math.max(0,panel.clientHeight-10);
+  track.style.top=trackTop+"px";
+  track.style.height=trackHeight+"px";
+  if(!activeCard||panel.scrollHeight<=panel.clientHeight+1||trackHeight<=18){marker.hidden=true;return;}
+  const list=$("editorCueList");
+  const cuePosition=(list.offsetTop+activeCard.offsetTop+activeCard.offsetHeight/2)/panel.scrollHeight;
+  const markerTop=Math.max(0,Math.min(trackHeight-18,cuePosition*trackHeight-9));
+  marker.hidden=false;
+  marker.style.top=markerTop+"px";
+}
 function updateEditorPlaybackHighlight(){
   if(editorPlaybackRequestPending||$("editorPanel").hidden||!editorVideoId)return;
   editorPlaybackRequestPending=true;
@@ -435,12 +452,14 @@ function updateEditorPlaybackHighlight(){
     editorPlaybackRequestPending=false;
     if(state.videoId!==editorVideoId)return;
     const now=Number(state.currentTime)||0;
+    let activeCard=null;
     document.querySelectorAll(".editor-cue").forEach(card=>{
       const cue=editorCues[Number(card.dataset.cueIndex)];
       const active=!!cue&&now>=Number(cue.startTime)&&now<Number(cue.endTime);
       card.classList.toggle("is-playing",active);
-      if(active)card.setAttribute("aria-current","time");else card.removeAttribute("aria-current");
+      if(active){card.setAttribute("aria-current","time");activeCard=card;}else card.removeAttribute("aria-current");
     });
+    updateEditorScrollMarker(activeCard);
   });
 }
 function startEditorPlaybackPolling(){
