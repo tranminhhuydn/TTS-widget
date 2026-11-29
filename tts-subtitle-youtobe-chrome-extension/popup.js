@@ -432,17 +432,18 @@ function updateEditorScrollMarker(activeCard){
   const panel=$("editorPanel");
   if(!panel)return;
   let track=$("editorScrollTrack"),marker=$("editorScrollMarker");
-  if(!track){track=document.createElement("div");track.id="editorScrollTrack";track.className="editor-scroll-track";track.setAttribute("aria-hidden","true");panel.append(track);}
+  if(!track){track=document.createElement("div");track.id="editorScrollTrack";track.className="editor-scroll-track";track.setAttribute("aria-hidden","true");document.body.append(track);}
   if(!marker){marker=document.createElement("div");marker.id="editorScrollMarker";marker.className="editor-scroll-marker";track.append(marker);}
-  const trackTop=panel.scrollTop+5;
+  const panelRect=panel.getBoundingClientRect();
+  const trackTop=panelRect.top+panel.clientTop+5;
   const trackHeight=Math.max(0,panel.clientHeight-10);
   track.style.top=trackTop+"px";
+  track.style.right=Math.max(0,window.innerWidth-panelRect.right+2)+"px";
   track.style.height=trackHeight+"px";
   if(!activeCard||panel.scrollHeight<=panel.clientHeight+1||trackHeight<=18){marker.hidden=true;return;}
-  const panelRect=panel.getBoundingClientRect();
   const cardRect=activeCard.getBoundingClientRect();
-  const cueContentY=panel.scrollTop+cardRect.top-panelRect.top-panel.clientTop+activeCard.offsetHeight/2;
-  const cuePosition=cueContentY/panel.scrollHeight;
+  const cueContentY=panel.scrollTop+cardRect.top-(panelRect.top+panel.clientTop)+cardRect.height/2;
+  const cuePosition=Math.max(0,Math.min(1,cueContentY/panel.scrollHeight));
   const markerTop=Math.max(0,Math.min(trackHeight-18,cuePosition*trackHeight-9));
   marker.hidden=false;
   marker.style.top=markerTop+"px";
