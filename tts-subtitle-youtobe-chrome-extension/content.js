@@ -258,15 +258,33 @@
     const parsed=settings.readingMode==="original"?cues.map((cue,index)=>({...cue,id:String(index+1),voice:cue.voiceEngine===settings.engine?cue.voice:"",voiceEngine:cue.voiceEngine===settings.engine?settings.engine:""})):buildStorySentences(cues);
     if(!parsed.length)throw Error("Không tìm thấy câu phụ đề hợp lệ.");return parsed;
   }
+  async function ensureYouTubeCaptionsEnabled(){
+    const tracks=playerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks||[];
+    if(!tracks.length)return false;
+    const player=document.getElementById("movie_player");
+    const button=player?.querySelector(".ytp-subtitles-button")||document.querySelector(".ytp-subtitles-button");
+    if(button){
+      if(button.getAttribute("aria-pressed")!=="true"&&!button.disabled)button.click();
+    }else if(player&&typeof player.toggleSubtitles==="function"){
+      const selected=typeof player.getOption==="function"?player.getOption("captions","track"):null;
+      if(!selected||!selected.languageCode)player.toggleSubtitles();
+    }
+    // Cho YouTube thời gian bật CC và phát sinh request /api/timedtext.
+    await new Promise(resolve=>setTimeout(resolve,350));
+    return true;
+  }
   async function activate(){
     const token=++loadToken;
     capturedTimedtext=null;
-    window.postMessage({source:"tts-subtitle-content",type:"GET_TIMEDTEXT_CACHE"},location.origin);
     video=document.querySelector("video.html5-main-video")||document.querySelector("video");
     if(!video)throw Error("Không tìm thấy video YouTube.");
     if(editorVideoId&&editorVideoId!==currentVideoId()){editorCues=[];editorVideoId=null;editorCustomActive=false;clearSubtitleOverlay();}
     ensureSubtitleOverlay();
-    status="loading";lastError="";const next=await load();if(token!==loadToken)return;
+    status="loading";lastError="";
+    await ensureYouTubeCaptionsEnabled();
+    if(token!==loadToken)return;
+    window.postMessage({source:"tts-subtitle-content",type:"GET_TIMEDTEXT_CACHE"},location.origin);
+    const next=await load();if(token!==loadToken)return;
     if(settings.engine==="browser"){
       await new Promise((resolve,reject)=>{
         chrome.runtime.sendMessage({target:"tts-subtitle-youtube",type:"TTS_CLAIM"},response=>{
