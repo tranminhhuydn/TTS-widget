@@ -1,9 +1,9 @@
 (() => {
   if (window.__ttsSubtitleYouTubeLoaded) return;
   window.__ttsSubtitleYouTubeLoaded=true;
-  const DEFAULTS={enabled:false,engine:"browser",vieneuVoice:"Pham Tuyen",vieneuVoices:["Pham Tuyen"],rate:1,volume:1,voiceURI:"",voiceURIs:[],rotateVoices:false,autoLanguage:true,subtitleSourceLanguage:"auto",subtitleTargetLanguage:"vi",readingMode:"story",textFilters:{enabled:true,rules:[{id:"default-music",enabled:true,pattern:"\\[(?:âm nhạc|nhạc nền|tiếng vỗ tay|music|background music|laughter|applause)\\]",replacement:"",flags:"gi"}]}};
+  const DEFAULTS={enabled:false,engine:"browser",vieneuVoice:"Pham Tuyen",vieneuVoices:["Pham Tuyen"],rate:1,volume:1,voiceURI:"",voiceURIs:[],rotateVoices:false,autoLanguage:true,subtitleSourceLanguage:"auto",subtitleTargetLanguage:"vi",readingMode:"story",autoRate:false,textFilters:{enabled:true,rules:[{id:"default-music",enabled:true,pattern:"\\[(?:âm nhạc|nhạc nền|tiếng vỗ tay|music|background music|laughter|applause)\\]",replacement:"",flags:"gi"}]}};
   const isVieNeuEngine=value=>value==="vieneu"||value==="vieneu-gpu";
-  let settings={...DEFAULTS},enabled=false,video=null,engine=null,sentences=[],track=null,utterance=null,activeAudio=null,activeAudioUrl=null,activeAudioResolve=null,rotationIndex=0,status="idle",loadToken=0;
+  let settings={...DEFAULTS},enabled=false,video=null,engine=null,sentences=[],track=null,utterance=null,activeAudio=null,activeAudioUrl=null,activeAudioResolve=null,activeAudioItem=null,rateChangeVideo=null,rotationIndex=0,status="idle",loadToken=0;
   let capturedTimedtext=null,editorCues=[],editorVideoId=null,editorCustomActive=false,subtitleOverlay=null;
   const editorKey=id=>"ttsSubtitleEditor:v1:"+id;
   const videoSettingsKey=id=>"ttsSubtitleVideoSettings:v1:"+id;
@@ -172,14 +172,28 @@
     pumpSynthesisQueue();
     return promise;
   }
+  function effectiveSpeechRate(item){
+    const base=Math.max(.5,Math.min(2,Number(settings.rate)||1));
+    if(!settings.autoRate)return base;
+    const text=applyTextFilters(item?.text||"").replace(/\\s+/g," ").trim();
+    const duration=Math.max(.5,(Number(item?.endTime)||0)-(Number(item?.startTime)||0));
+    const chars=Array.from(text).length;
+    // Mức tham chiếu 15 ký tự/giây ở tốc độ 1.0x; giới hạn hệ số để giọng vẫn tự nhiên.
+    const contentFactor=Math.max(.7,Math.min(1.5,chars/(duration*15)));
+    const videoFactor=Math.max(.25,Math.min(4,Number(video?.playbackRate)||1));
+    return Math.max(.5,Math.min(2,base*contentFactor*videoFactor));
+  }
+  function handleVideoRateChange(){
+    if(activeAudio&&activeAudioItem)activeAudio.playbackRate=effectiveSpeechRate(activeAudioItem);
+  }
   function playVieNeu(item){
     return prepare(item).then(blob=>new Promise((resolve,reject)=>{
       if(!blob){reject(Error("Audio VieNeu chưa sẵn sàng."));return;}
       const url=URL.createObjectURL(blob),audio=new Audio(url);
-      activeAudio=audio;activeAudioUrl=url;
+      activeAudio=audio;activeAudioUrl=url;activeAudioItem=item;
       audio.volume=Math.max(0,Math.min(1,Number(settings.volume)||0));
-      audio.playbackRate=Math.max(.5,Math.min(2,Number(settings.rate)||1));
-      const cleanup=()=>{if(activeAudio===audio)activeAudio=null;if(activeAudioUrl===url){URL.revokeObjectURL(url);activeAudioUrl=null;}if(activeAudioResolve===finish)activeAudioResolve=null;};
+      audio.playbackRate=effectiveSpeechRate(item);
+      const cleanup=()=>{if(activeAudio===audio){activeAudio=null;activeAudioItem=null;}if(activeAudioUrl===url){URL.revokeObjectURL(url);activeAudioUrl=null;}if(activeAudioResolve===finish)activeAudioResolve=null;};
       const finish=()=>{cleanup();resolve();};
       activeAudioResolve=finish;
       audio.onended=finish;
@@ -193,7 +207,7 @@
     const spokenText=pronunciationText(item.text);
     const u=new SpeechSynthesisUtterance(spokenText),v=chooseVoice(spokenText,track?.languageCode||"",item.voiceEngine===settings.engine?item.voice:"");
     if(v){u.voice=v;u.lang=v.lang;}else u.lang=language(item.text,track?.languageCode);
-    u.rate=Math.max(.5,Math.min(2,Number(settings.rate)||1));u.volume=Math.max(0,Math.min(1,Number(settings.volume)||0));
+    u.rate=effectiveSpeechRate(item);u.volume=Math.max(0,Math.min(1,Number(settings.volume)||0));
     utterance=u;
     u.onend=()=>{if(utterance===u)utterance=null;resolve();};
     u.onerror=event=>{
@@ -363,10 +377,11 @@
     }
     if(engine)engine.destroy();resetPreload();audioCache.clear();sentences=next;
     engine=new window.TTSSubtitleHybridSync({video,sentences,speak,prepare,cancel,resetPreload,pauseSpeech:()=>{if(activeAudio)activeAudio.pause();speechSynthesis.pause();},resumeSpeech:()=>{if(activeAudio)activeAudio.play().catch(()=>{});speechSynthesis.resume();},onStatus:s=>status=s,onError:e=>{status="error";lastError=e.message;console.warn("[TTS Subtitle] VieNeu:",e.message);}});
+    if(rateChangeVideo)rateChangeVideo.removeEventListener("ratechange",handleVideoRateChange);rateChangeVideo=video;rateChangeVideo.addEventListener("ratechange",handleVideoRateChange);
     enabled=true;chrome.storage.local.set({enabled:true});ensureSubtitleOverlay();renderSubtitleOverlay();engine.start(video.currentTime);status="reading";
   }
-  function deactivate(persist=true){enabled=false;loadToken++;if(engine)engine.stop();resetPreload();audioCache.clear();cancel();if(subtitleOverlay)subtitleOverlay.classList.remove("is-visible");status="stopped";chrome.runtime.sendMessage({target:"tts-subtitle-youtube",type:"TTS_RELEASE"},()=>void chrome.runtime.lastError);if(persist)chrome.storage.local.set({enabled:false});}
-  function response(){return{lastError,preloadedAudio:audioCache.size,pendingAudio:audioPending.size,enabled,videoId:currentVideoId(),engine:settings.engine,vieneuVoice:settings.vieneuVoice,vieneuVoices:settings.vieneuVoices,rate:settings.rate,volume:settings.volume,voiceURI:settings.voiceURI,voiceURIs:settings.voiceURIs,rotateVoices:settings.rotateVoices,autoLanguage:settings.autoLanguage,subtitleSourceLanguage:settings.subtitleSourceLanguage,subtitleTargetLanguage:settings.subtitleTargetLanguage,readingMode:settings.readingMode,textFilters:settings.textFilters,status,voices:voices().map(v=>({name:v.name,lang:v.lang,voiceURI:v.voiceURI}))};}
+  function deactivate(persist=true){enabled=false;loadToken++;if(rateChangeVideo){rateChangeVideo.removeEventListener("ratechange",handleVideoRateChange);rateChangeVideo=null;}if(engine)engine.stop();resetPreload();audioCache.clear();cancel();if(subtitleOverlay)subtitleOverlay.classList.remove("is-visible");status="stopped";chrome.runtime.sendMessage({target:"tts-subtitle-youtube",type:"TTS_RELEASE"},()=>void chrome.runtime.lastError);if(persist)chrome.storage.local.set({enabled:false});}
+  function response(){return{lastError,preloadedAudio:audioCache.size,pendingAudio:audioPending.size,enabled,videoId:currentVideoId(),engine:settings.engine,vieneuVoice:settings.vieneuVoice,vieneuVoices:settings.vieneuVoices,rate:settings.rate,volume:settings.volume,voiceURI:settings.voiceURI,voiceURIs:settings.voiceURIs,rotateVoices:settings.rotateVoices,autoLanguage:settings.autoLanguage,subtitleSourceLanguage:settings.subtitleSourceLanguage,subtitleTargetLanguage:settings.subtitleTargetLanguage,readingMode:settings.readingMode,autoRate:settings.autoRate,textFilters:settings.textFilters,status,voices:voices().map(v=>({name:v.name,lang:v.lang,voiceURI:v.voiceURI}))};}
   chrome.runtime.onMessage.addListener((m,s,send)=>{
     if(m?.target!=="tts-subtitle-youtube")return;
     if(m.type==="TTS_PREEMPT"){deactivate(false);send({stopped:true,reason:"another-tab"});return;}
@@ -418,8 +433,9 @@
       });
       return;
     }
+    if(m.type==="SET_AUTO_RATE"){const value=!!m.value;saveVideoSettings({autoRate:value},result=>{if(result.error){send(result);return;}settings.autoRate=value;if(activeAudio&&activeAudioItem)activeAudio.playbackRate=effectiveSpeechRate(activeAudioItem);send({autoRate:value});});return true;}
     const key={SET_RATE:"rate",SET_VOLUME:"volume",SET_VOICES:"voiceURIs",SET_ROTATE:"rotateVoices",SET_AUTO_LANGUAGE:"autoLanguage"}[m.type];
-    if(key){settings[key]=m.value;if(key==="rate")settings.rate=Math.max(.5,Math.min(2,Number(m.value)||1));if(key==="volume")settings.volume=Math.max(0,Math.min(1,Number(m.value)||0));if(key==="voiceURIs")rotationIndex=0;saveVideoSettings({[key]:settings[key]},result=>send(result.error?result:{[key]:settings[key]}));if(engine&&key==="volume"&&utterance){}}
+    if(key){settings[key]=m.value;if(key==="rate")settings.rate=Math.max(.5,Math.min(2,Number(m.value)||1));if(key==="volume")settings.volume=Math.max(0,Math.min(1,Number(m.value)||0));if(key==="voiceURIs")rotationIndex=0;if(key==="rate"&&activeAudio&&activeAudioItem)activeAudio.playbackRate=effectiveSpeechRate(activeAudioItem);saveVideoSettings({[key]:settings[key]},result=>send(result.error?result:{[key]:settings[key]}));if(engine&&key==="volume"&&utterance){}}
     return true;
   });
   speechSynthesis.onvoiceschanged=()=>{};
