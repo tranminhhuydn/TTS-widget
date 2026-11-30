@@ -147,7 +147,7 @@ function loadState() {
     updateEngineSettings($("engine").value);syncEngineCards($("engine").value);
     if($("engine").value==="vieneu-gpu")loadVieNeuVoices(response.vieneuVoices||[]);
     $("readingMode").value=response.readingMode||"story";$("rate").value=response.rate??1;
-    $("rateValue").textContent=Number(response.rate??1).toFixed(1)+"×";$("volume").value=response.volume??1;
+    $("rateValue").textContent=Number(response.rate??1).toFixed(1)+"×";$("autoRate").checked=!!response.autoRate;$("volume").value=response.volume??1;
     $("volumeValue").textContent=Math.round((response.volume??1)*100)+"%";
     $("rotateVoices").checked=!!response.rotateVoices;$("autoLanguage").checked=response.autoLanguage!==false;
     browserVoiceOptions=response.voices||[];const select=$("voices");select.innerHTML="";
@@ -185,6 +185,7 @@ $("readingMode").addEventListener("change", event => {
     else showStatus(event.target.value === "original" ? "Đã chọn chế độ nguyên bản." : "Đã chọn chế độ kể chuyện.");
   });
 });
+$("autoRate").addEventListener("change",event=>send("SET_AUTO_RATE",event.target.checked,response=>{if(response?.error){event.target.checked=!event.target.checked;showStatus(response.error);}else showStatus(event.target.checked?"Đã bật tự động điều chỉnh tốc độ đọc.":"Đã tắt tự động điều chỉnh tốc độ đọc.");}));
 $("rate").addEventListener("input", event => {
   $("rateValue").textContent = Number(event.target.value).toFixed(1) + "×";
   send("SET_RATE", event.target.value);
