@@ -502,10 +502,10 @@ $("editorImportFile").addEventListener("change",async event=>{
     const parsed=window.TTSSubtitleParser.parse(payload);
     if(!parsed.length)throw Error("Không tìm thấy cue hợp lệ. Cần có tStartMs và segs[].utf8.");
     const imported=parsed.map((cue,index)=>{
-      const next=parsed[index+1];
-      let end=Number(cue.endTime);
-      if(!Number.isFinite(end)||end<=cue.startTime)end=next&&next.startTime>cue.startTime?Math.max(cue.startTime+0.05,next.startTime):cue.startTime+3;
-      return{id:"import-"+(index+1),text:cue.text,startTime:Number(cue.startTime),endTime:end,voice:"",voiceEngine:""};
+      const start=Number(cue.start),next=parsed[index+1],nextStart=Number(next?.start);
+      let end=Number(cue.end);
+      if(!Number.isFinite(end)||end<=start)end=Number.isFinite(nextStart)&&nextStart>start?Math.max(start+0.05,nextStart):start+3;
+      return{id:"import-"+(index+1),text:cue.text,startTime:start,endTime:end,voice:"",voiceEngine:""};
     });
     if(!confirm("Nhập "+imported.length+" đoạn từ “"+file.name+"” và thay thế danh sách phụ đề đang có trong Editor? File nhập sẽ được lưu làm phụ đề biên tập của video hiện tại."))return;
     editorCues=imported;renderEditorCues();setEditorStatus("Đã đọc "+imported.length+" đoạn. Đang lưu phụ đề nhập...");
