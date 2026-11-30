@@ -212,7 +212,7 @@
       for(let i=b;i<t.length;i++){const c=t[i];if(q){if(e)e=false;else if(c==="\\")e=true;else if(c==='"')q=false;continue;}if(c==='"'){q=true;continue;}if(c==="{")d++;else if(c==="}"&&--d===0){try{return JSON.parse(t.slice(b,i+1));}catch(_){break;}}}}
     return null;
   }
-  function requestTranslatedTimedtext(trackInfo,targetLang,token){
+  function requestTrackTimedtext(trackInfo,targetLang,sourceLang,token){
     return new Promise((resolve,reject)=>{
       if(!trackInfo?.baseUrl){reject(Error("Track phụ đề không có URL hợp lệ."));return;}
       const url=new URL(trackInfo.baseUrl);url.searchParams.set("tlang",targetLang);url.searchParams.set("fmt","json3");
@@ -271,14 +271,13 @@
     const preferred=(navigator.language||"vi").split("-")[0].toLowerCase();
     const source=settings.subtitleSourceLanguage||"auto";
     track=source==="auto"?(tracks.find(t=>t.languageCode?.toLowerCase().startsWith(preferred))||tracks.find(t=>t.languageCode?.toLowerCase().startsWith("vi"))||tracks[0]||null):(tracks.find(t=>t.languageCode?.toLowerCase()===source)||tracks.find(t=>t.languageCode?.toLowerCase().startsWith(source+"-"))||null);
-    if(!track)throw Error(source==="auto"?"Video không có track phụ đề khả dụng.":"Video không có phụ đề nguồn "+source+". Hãy chọn ngôn ngữ khác hoặc Tự động nhận diện.");
     const id=currentVideoId(),saved=await readEditorDocument(id);let cues;if(id!==currentVideoId())return[];
     editorCustomActive=!!(saved&&Array.isArray(saved.cues));
     if(editorCustomActive)cues=normalizeEditorCues(saved.cues);
     else{
-      const target=settings.subtitleTargetLanguage||"vi";let payload;
-      if(target!=="none"&&target!==track.languageCode)payload=(await requestTranslatedTimedtext(track,target,loadToken)).payload;
-      else payload=(await waitForTimedtext(track.languageCode,loadToken)).payload;
+      if(!track)throw Error(source==="auto"?"Video không có track phụ đề khả dụng.":"Video không có phụ đề nguồn "+source+". Hãy chọn ngôn ngữ khác hoặc Tự động nhận diện.");
+      const target=settings.subtitleTargetLanguage||"vi";
+      const payload=(await requestTrackTimedtext(track,target,track.languageCode,loadToken)).payload;
       cues=window.TTSSubtitleParser.parse(payload).map((cue,index)=>({id:String(index+1),text:cue.text,startTime:cue.start,endTime:cue.end}));
     }
     if(!cues.length)throw Error("Không tìm thấy nội dung phụ đề để đọc.");editorCues=cues;editorVideoId=id;
