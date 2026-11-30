@@ -142,40 +142,20 @@ function send(type, value, callback, retry = true) {
 
 function loadState() {
   send("GET_STATE", null, response => {
-    if (!response) {
-      showStatus("Không nhận được trạng thái từ bộ đọc phụ đề.");
-      return;
-    }
-    // Ưu tiên engine đã lưu trong storage vì content script có thể chưa đọc xong cấu hình.
-    chrome.storage.local.get({ engine: response.engine || "browser" }, stored => {
-    $("enabled").checked = response.enabled;
-    $("engine").value = stored.engine || response.engine || "browser";
-    updateEngineSettings($("engine").value);
-    syncEngineCards($("engine").value);
-    if ($("engine").value === "vieneu-gpu") loadVieNeuVoices(response.vieneuVoices || []);
-
-    $("readingMode").value = response.readingMode || "story";
-    $("rate").value = response.rate || 1;
-    $("rateValue").textContent = Number(response.rate || 1).toFixed(1) + "×";
-    $("volume").value = response.volume ?? 1;
-    $("volumeValue").textContent = Math.round((response.volume ?? 1) * 100) + "%";
-    $("rotateVoices").checked = !!response.rotateVoices;
-    $("autoLanguage").checked = response.autoLanguage !== false;
-
-    browserVoiceOptions = response.voices || [];
-    const select = $("voices");
-    select.innerHTML = "";
-    (response.voices || []).forEach(voice => {
-      const option = document.createElement("option");
-      option.value = voice.voiceURI;
-      option.textContent = voice.name + " (" + voice.lang + ")";
-      option.selected = (response.voiceURIs || []).includes(voice.voiceURI);
-      select.append(option);
-    });
+    if (!response) { showStatus("Không nhận được trạng thái từ bộ đọc phụ đề."); return; }
+    $("enabled").checked=response.enabled;$("engine").value=response.engine||"browser";
+    updateEngineSettings($("engine").value);syncEngineCards($("engine").value);
+    if($("engine").value==="vieneu-gpu")loadVieNeuVoices(response.vieneuVoices||[]);
+    $("readingMode").value=response.readingMode||"story";$("rate").value=response.rate??1;
+    $("rateValue").textContent=Number(response.rate??1).toFixed(1)+"×";$("volume").value=response.volume??1;
+    $("volumeValue").textContent=Math.round((response.volume??1)*100)+"%";
+    $("rotateVoices").checked=!!response.rotateVoices;$("autoLanguage").checked=response.autoLanguage!==false;
+    browserVoiceOptions=response.voices||[];const select=$("voices");select.innerHTML="";
+    (response.voices||[]).forEach(voice=>{const option=document.createElement("option");option.value=voice.voiceURI;option.textContent=voice.name+" ("+voice.lang+")";option.selected=(response.voiceURIs||[]).includes(voice.voiceURI);select.append(option);});
+    applyTextFilterSettings(response.textFilters);
     if(response.lastError)showStatus("Lỗi VieNeu: "+response.lastError);
     else if((response.engine==="vieneu"||response.engine==="vieneu-gpu")&&response.enabled)showStatus("VieNeu "+(response.engine==="vieneu-gpu"?"GPU":"CPU")+": "+(response.preloadedAudio||0)+" audio đã tạo sẵn; "+(response.pendingAudio||0)+" đang xử lý.");
     else showStatus("Đã kết nối với YouTube. Hãy bật “Đọc phụ đề”.");
-    });
   });
 }
 
@@ -357,25 +337,20 @@ function updateFilterPreview() {
   const result = getFilterResult($("filterTestInput").value, true);
   $("filterTestOutput").textContent = result || "(Không còn nội dung để đọc)";
 }
+function applyTextFilterSettings(value) {
+  const config=normalizeTextFilterSettings(value||DEFAULT_TEXT_FILTERS);
+  $("textFiltersEnabled").checked=config.enabled;textFilterRules=config.rules;
+  renderTextFilterRules();updateFilterPreview();
+}
 function persistTextFilters() {
-  const textFilters = { enabled: $("textFiltersEnabled").checked, rules: textFilterRules };
-  chrome.storage.local.set({ textFilters }, () => {
-    $("filterStatus").textContent = chrome.runtime.lastError ? "Không lưu được: " + chrome.runtime.lastError.message : "Đã lưu bộ lọc.";
-    updateFilterPreview();
-  });
+  const textFilters={enabled:$("textFiltersEnabled").checked,rules:textFilterRules};
+  send("SET_TEXT_FILTERS",textFilters,response=>{$("filterStatus").textContent=response?.error?"Không lưu được: "+response.error:"Đã lưu bộ lọc riêng cho video này.";updateFilterPreview();});
 }
 function initializeTextFilters() {
-  chrome.storage.local.get({ textFilters: DEFAULT_TEXT_FILTERS }, stored => {
-    const config = normalizeTextFilterSettings(stored.textFilters);
-    $("textFiltersEnabled").checked = config.enabled; textFilterRules = config.rules;
-    renderTextFilterRules(); $("filterTestInput").value = "Xin chào [âm nhạc] mọi người"; updateFilterPreview();
-  });
-  $("textFiltersEnabled").addEventListener("change", persistTextFilters);
-  $("addTextFilterRule").addEventListener("click", () => {
-    textFilterRules.push({ id: "rule-" + Date.now(), enabled: true, pattern: "", replacement: "", flags: "gi" });
-    renderTextFilterRules(); persistTextFilters();
-  });
-  $("filterTestInput").addEventListener("input", updateFilterPreview);
+  applyTextFilterSettings(DEFAULT_TEXT_FILTERS);
+  $("textFiltersEnabled").addEventListener("change",persistTextFilters);
+  $("addTextFilterRule").addEventListener("click",()=>{textFilterRules.push({id:"rule-"+Date.now(),enabled:true,pattern:"",replacement:"",flags:"gi"});renderTextFilterRules();persistTextFilters();});
+  $("filterTestInput").addEventListener("input",updateFilterPreview);
 }
 initializeTextFilters();
 
