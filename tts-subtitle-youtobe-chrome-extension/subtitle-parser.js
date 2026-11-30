@@ -3,6 +3,7 @@
   const clean = value => String(value || "").replace(/\u200b/g, "").replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
   function parseText(raw) {
     let text=String(raw ?? "").replace(/^\uFEFF/, "").trim();
+    if(!text) throw new Error("Response phụ đề rỗng; YouTube không trả dữ liệu JSON.");
     // Một số endpoint YouTube có tiền tố chống JSON hijacking.
     text=text.replace(/^\)\]}'?,?\s*/, "");
     const value=JSON.parse(text);
