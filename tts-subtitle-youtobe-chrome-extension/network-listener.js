@@ -35,6 +35,18 @@
     }
   });
 
+  window.addEventListener("message", async event => {
+    const data=event.data;
+    if(event.source!==window||event.origin!==location.origin||data?.source!=="tts-subtitle-content"||data.type!=="FETCH_TRANSLATED_TIMEDTEXT")return;
+    try{
+      const requestUrl=new URL(data.url,location.href);
+      if(requestUrl.hostname!=="www.youtube.com"||requestUrl.pathname!=="/api/timedtext"||requestUrl.searchParams.get("v")!==data.videoId)throw Error("URL phụ đề dịch không hợp lệ.");
+      const response=await fetch(requestUrl.toString(),{credentials:"include"});
+      if(!response.ok)throw Error("YouTube trả HTTP "+response.status+" khi lấy phụ đề dịch.");
+      const body=await response.text();
+      window.postMessage({source:"tts-subtitle-network",type:"TRANSLATED_TIMEDTEXT_RESPONSE",requestId:data.requestId,url:response.url||requestUrl.toString(),body},location.origin);
+    }catch(error){window.postMessage({source:"tts-subtitle-network",type:"TRANSLATED_TIMEDTEXT_RESPONSE",requestId:data.requestId,url:data.url,body:"",error:error.message},location.origin);}
+  });
   const originalFetch = window.fetch;
   window.fetch = function(...args) {
     const requestUrl = args[0] instanceof Request ? args[0].url : String(args[0]);
