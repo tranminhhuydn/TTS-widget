@@ -212,19 +212,20 @@
       for(let i=b;i<t.length;i++){const c=t[i];if(q){if(e)e=false;else if(c==="\\")e=true;else if(c==='"')q=false;continue;}if(c==='"'){q=true;continue;}if(c==="{")d++;else if(c==="}"&&--d===0){try{return JSON.parse(t.slice(b,i+1));}catch(_){break;}}}}
     return null;
   }
-  function requestTrackTimedtext(trackInfo,targetLang,sourceLang,token){
+  function requestTrackTimedtext(trackInfo,targetLang,sourceLang,token,playerTimedtextUrl=""){
     return new Promise((resolve,reject)=>{
-      if(!trackInfo?.baseUrl){reject(Error("Track phụ đề không có URL hợp lệ."));return;}
+      const baseUrl=playerTimedtextUrl||trackInfo?.baseUrl;
+      if(!baseUrl){reject(Error("Track phụ đề không có URL hợp lệ."));return;}
       const needsTranslation=!!targetLang&&targetLang!=="none"&&targetLang!==sourceLang;
       if(needsTranslation&&trackInfo.isTranslatable===false){
         reject(Error("Track phụ đề nguồn không hỗ trợ dịch tự động (isTranslatable=false). Hãy chọn track nguồn khác hoặc chọn Không dịch."));
         return;
       }
-      const url=new URL(trackInfo.baseUrl);
+      const url=new URL(baseUrl);
       if(needsTranslation)url.searchParams.set("tlang",targetLang);
       else url.searchParams.delete("tlang");
       url.searchParams.set("fmt","json3");
-      const requestInfo={sourceLanguage:trackInfo.languageCode||sourceLang||"",targetLanguage:targetLang||"none",tlang:url.searchParams.get("tlang")||"(không có)",isTranslatable:trackInfo.isTranslatable??"không được YouTube cung cấp",kind:trackInfo.kind||"manual/không rõ",vssId:trackInfo.vssId||"",fmt:url.searchParams.get("fmt")||""};
+      const requestInfo={sourceLanguage:trackInfo.languageCode||sourceLang||"",targetLanguage:targetLang||"none",tlang:url.searchParams.get("tlang")||"(không có)",isTranslatable:trackInfo.isTranslatable??"không được YouTube cung cấp",kind:trackInfo.kind||"manual/không rõ",vssId:trackInfo.vssId||"",fmt:url.searchParams.get("fmt")||"",playerUrlUsed:!!playerTimedtextUrl,hasPot:url.searchParams.has("pot")&&!!url.searchParams.get("pot"),hasPotc:url.searchParams.has("potc"),hasSignature:url.searchParams.has("signature"),hasKey:url.searchParams.has("key")};
       console.info("[TTS Subtitle] Đang lấy timedtext:",requestInfo);
       const requestId="tts-translate-"+Date.now()+"-"+Math.random().toString(36).slice(2);
       const cleanup=()=>window.removeEventListener("message",onMessage);
@@ -302,7 +303,20 @@
     if(editorCustomActive)cues=normalizeEditorCues(saved.cues);
     else{
       if(!track)throw Error(source==="auto"?"Video không có track phụ đề khả dụng.":"Video không có phụ đề nguồn "+source+". Hãy chọn ngôn ngữ khác hoặc Tự động nhận diện.");
-      const payload=(await requestTrackTimedtext(track,target,track.languageCode,loadToken)).payload;
+      // Ưu tiên URL timedtext do chính YouTube player phát sinh: URL này có thể chứa
+      // PO token (pot/potc), chữ ký và các tham số phiên mà captionTracks.baseUrl thiếu.
+      let playerTimedtextUrl="";
+      try{
+        let captured=capturedTimedtext?.pageVideoId===id?capturedTimedtext:null;
+        if(!captured)captured=await waitForTimedtext(track.languageCode,loadToken);
+        const capturedUrl=new URL(captured.url,location.href);
+        const capturedLang=capturedUrl.searchParams.get("lang")||"";
+        const capturedVideo=capturedUrl.searchParams.get("v")||id;
+        if(capturedVideo===id&&capturedLang===track.languageCode)playerTimedtextUrl=capturedUrl.toString();
+      }catch(error){
+        console.warn("[TTS Subtitle] Không bắt được URL timedtext từ player; thử baseUrl của track:",error.message);
+      }
+      const payload=(await requestTrackTimedtext(track,target,track.languageCode,loadToken,playerTimedtextUrl)).payload;
       cues=window.TTSSubtitleParser.parse(payload).map((cue,index)=>({id:String(index+1),text:cue.text,startTime:cue.start,endTime:cue.end}));
     }
     if(!cues.length)throw Error("Không tìm thấy nội dung phụ đề để đọc.");editorCues=cues;editorVideoId=id;
