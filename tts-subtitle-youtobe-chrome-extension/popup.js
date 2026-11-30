@@ -488,6 +488,35 @@ function startEditorPlaybackPolling(){
 function loadEditorData(){setEditorStatus("Đang tải phụ đề của video hiện tại...");editorMessage("GET_EDITOR_DATA",{},data=>{if(data.error){setEditorStatus(data.error,"error");return;}editorVideoId=data.videoId;editorCues=(data.cues||[]).map((cue,index)=>({id:String(cue.id||index+1),text:String(cue.text||""),startTime:Number(cue.startTime)||0,endTime:Number(cue.endTime)||0,voice:String(cue.voice||""),voiceEngine:String(cue.voiceEngine||"")}));editorCustom=!!data.custom;$("editorVideoTitle").textContent=data.title||("Video ID: "+data.videoId);renderEditorCues();setEditorStatus(editorCustom?"Đã tải bản biên tập đã lưu cho video này.":"Đang dùng phụ đề gốc. Hãy chỉnh sửa rồi lưu để tạo bản riêng.","success");});}
 document.querySelectorAll(".tab-button").forEach(button=>button.addEventListener("click",()=>{const editor=button.dataset.tab==="editor";document.querySelectorAll(".tab-button").forEach(item=>{const active=item===button;item.classList.toggle("is-active",active);item.setAttribute("aria-selected",String(active));});$("mainPanel").hidden=editor;$("editorPanel").hidden=!editor;if(editor){if($("editorScrollTrack"))$("editorScrollTrack").hidden=false;if($("engine").value==="vieneu-gpu"&&!vieneuVoiceOptions.length)loadVieNeuVoices([]);loadEditorData();startEditorPlaybackPolling();}else{if($("editorScrollTrack"))$("editorScrollTrack").hidden=true;if(editorPlaybackPoll){clearInterval(editorPlaybackPoll);editorPlaybackPoll=null;}}}));
 $("editorReload").addEventListener("click",loadEditorData);
+$("editorImport").addEventListener("click",()=>{
+  if(!editorVideoId){setEditorStatus("Hãy tải dữ liệu video trong Editor trước khi nhập file.","error");return;}
+  $("editorImportFile").click();
+});
+$("editorImportFile").addEventListener("change",async event=>{
+  const file=event.target.files?.[0];event.target.value="";
+  if(!file)return;
+  try{
+    const raw=await file.text();
+    const payload=window.TTSSubtitleParser.parseText(raw);
+    if(!payload||!Array.isArray(payload.events))throw Error("File không đúng cấu trúc JSON3 của YouTube (thiếu mảng events).");
+    const parsed=window.TTSSubtitleParser.parse(payload);
+    if(!parsed.length)throw Error("Không tìm thấy cue hợp lệ. Cần có tStartMs và segs[].utf8.");
+    const imported=parsed.map((cue,index)=>{
+      const next=parsed[index+1];
+      let end=Number(cue.endTime);
+      if(!Number.isFinite(end)||end<=cue.startTime)end=next&&next.startTime>cue.startTime?Math.max(cue.startTime+0.05,next.startTime):cue.startTime+3;
+      return{id:"import-"+(index+1),text:cue.text,startTime:Number(cue.startTime),endTime:end,voice:"",voiceEngine:""};
+    });
+    if(!confirm("Nhập "+imported.length+" đoạn từ “"+file.name+"” và thay thế danh sách phụ đề đang có trong Editor? File nhập sẽ được lưu làm phụ đề biên tập của video hiện tại."))return;
+    editorCues=imported;renderEditorCues();setEditorStatus("Đã đọc "+imported.length+" đoạn. Đang lưu phụ đề nhập...");
+    editorMessage("SAVE_EDITOR_DATA",{videoId:editorVideoId,cues:editorCues},response=>{
+      if(response.error){setEditorStatus("Đã nhập vào Editor nhưng chưa lưu được: "+response.error,"error");return;}
+      editorCues=(response.cues||editorCues).map(cue=>({...cue,voice:String(cue.voice||""),voiceEngine:String(cue.voiceEngine||"")}));
+      editorCustom=true;renderEditorCues();
+      setEditorStatus("Đã nhập và lưu "+editorCues.length+" đoạn từ "+file.name+". TTS sẽ ưu tiên đọc phụ đề này.","success");
+    });
+  }catch(error){setEditorStatus("Không nhập được file phụ đề: "+error.message,"error");}
+});
 $("editorAdd").addEventListener("click",()=>{const last=editorCues[editorCues.length-1],start=last?Math.max(Number(last.endTime),0):0;editorCues.push({id:"new-"+Date.now(),text:"",startTime:start,endTime:start+3,voice:"",voiceEngine:""});renderEditorCues();setEditorStatus("Đã thêm đoạn mới. Nhập nội dung và điều chỉnh thời gian.");});
 $("editorSave").addEventListener("click",()=>{if(!editorVideoId){setEditorStatus("Chưa tải được video để lưu.","error");return;}const invalid=editorCues.find(cue=>!String(cue.text||"").trim()||!Number.isFinite(Number(cue.startTime))||!Number.isFinite(Number(cue.endTime))||Number(cue.endTime)<=Number(cue.startTime));if(invalid){setEditorStatus("Có đoạn chưa có nội dung hoặc thời gian kết thúc không lớn hơn thời gian bắt đầu.","error");return;}setEditorStatus("Đang lưu bản biên tập...");editorMessage("SAVE_EDITOR_DATA",{videoId:editorVideoId,cues:editorCues},response=>{if(response.error){setEditorStatus(response.error,"error");return;}editorCues=(response.cues||editorCues).map(cue=>({...cue,voice:String(cue.voice||""),voiceEngine:String(cue.voiceEngine||"")}));editorCustom=true;renderEditorCues();setEditorStatus("Đã lưu. Bản phụ đề này sẽ được ưu tiên cho TTS và hiển thị trên video.","success");});});
 $("editorReset").addEventListener("click",()=>{if(!editorVideoId||!editorCustom){setEditorStatus("Video này chưa có bản biên tập để khôi phục.");return;}if(!confirm("Khôi phục phụ đề gốc YouTube? Bản biên tập đã lưu của video này sẽ bị xóa."))return;editorMessage("RESET_EDITOR_DATA",{videoId:editorVideoId},response=>{if(response.error){setEditorStatus(response.error,"error");return;}loadEditorData();});});
