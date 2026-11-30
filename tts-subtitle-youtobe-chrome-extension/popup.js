@@ -215,7 +215,6 @@ function syncEngineCards(engine) {
 }
 
 $("engine").addEventListener("change", event => {
-  chrome.storage.local.set({ engine: event.target.value });
   updateEngineSettings(event.target.value);
   syncEngineCards(event.target.value);
   if (event.target.value === "vieneu-gpu") loadVieNeuVoices(Array.from($("vieneuVoices").selectedOptions).map(o => o.value));
