@@ -521,3 +521,46 @@ $("editorImportFile").addEventListener("change",async event=>{
 $("editorAdd").addEventListener("click",()=>{const last=editorCues[editorCues.length-1],start=last?Math.max(Number(last.endTime),0):0;editorCues.push({id:"new-"+Date.now(),text:"",startTime:start,endTime:start+3,voice:"",voiceEngine:""});renderEditorCues();setEditorStatus("Đã thêm đoạn mới. Nhập nội dung và điều chỉnh thời gian.");});
 $("editorSave").addEventListener("click",()=>{if(!editorVideoId){setEditorStatus("Chưa tải được video để lưu.","error");return;}const invalid=editorCues.find(cue=>!String(cue.text||"").trim()||!Number.isFinite(Number(cue.startTime))||!Number.isFinite(Number(cue.endTime))||Number(cue.endTime)<=Number(cue.startTime));if(invalid){setEditorStatus("Có đoạn chưa có nội dung hoặc thời gian kết thúc không lớn hơn thời gian bắt đầu.","error");return;}setEditorStatus("Đang lưu bản biên tập...");editorMessage("SAVE_EDITOR_DATA",{videoId:editorVideoId,cues:editorCues},response=>{if(response.error){setEditorStatus(response.error,"error");return;}editorCues=(response.cues||editorCues).map(cue=>({...cue,voice:String(cue.voice||""),voiceEngine:String(cue.voiceEngine||"")}));editorCustom=true;renderEditorCues();setEditorStatus("Đã lưu. Bản phụ đề này sẽ được ưu tiên cho TTS và hiển thị trên video.","success");});});
 $("editorReset").addEventListener("click",()=>{if(!editorVideoId||!editorCustom){setEditorStatus("Video này chưa có bản biên tập để khôi phục.");return;}if(!confirm("Khôi phục phụ đề gốc YouTube? Bản biên tập đã lưu của video này sẽ bị xóa."))return;editorMessage("RESET_EDITOR_DATA",{videoId:editorVideoId},response=>{if(response.error){setEditorStatus(response.error,"error");return;}loadEditorData();});});
+
+
+// Tải nguyên dữ liệu JSON3 nhận trực tiếp từ YouTube /api/timedtext.
+$("downloadTimedtext").addEventListener("click", () => {
+  const button = $("downloadTimedtext");
+  const status = $("downloadTimedtextStatus");
+  if (tabId === null) {
+    status.textContent = "Hãy mở một video YouTube trước.";
+    status.className = "download-status error";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "Đang lấy phụ đề từ YouTube...";
+  status.className = "download-status";
+  chrome.tabs.sendMessage(tabId, { target: "tts-subtitle-youtube", type: "DOWNLOAD_TIMEDTEXT" }, response => {
+    const runtimeError = chrome.runtime.lastError;
+    button.disabled = false;
+    if (runtimeError || !response?.ok || typeof response.body !== "string" || !response.body.trim()) {
+      status.textContent = response?.error || runtimeError?.message || "Không nhận được dữ liệu phụ đề.";
+      status.className = "download-status error";
+      return;
+    }
+    try {
+      const blob = new Blob([response.body], { type: "application/json;charset=utf-8" });
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const safeTitle = String(response.title || "youtube-subtitle")
+        .replace(/[\\\\/:*?"<>|]+/g, "_").replace(/\\s+/g, " ").trim().slice(0, 90) || "youtube-subtitle";
+      const language = String(response.targetLanguage || response.language || "und").replace(/[^a-z0-9-]/gi, "");
+      anchor.href = objectUrl;
+      anchor.download = safeTitle + "_" + language + ".json3";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      status.textContent = "Đã tạo file JSON3 cho video hiện tại (" + response.language + (response.targetLanguage && response.targetLanguage !== "none" ? " → " + response.targetLanguage : "") + ").";
+      status.className = "download-status success";
+    } catch (error) {
+      status.textContent = "Không thể tạo file tải xuống: " + error.message;
+      status.className = "download-status error";
+    }
+  });
+});
