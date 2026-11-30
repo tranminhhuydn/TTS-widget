@@ -13,16 +13,16 @@
       video.addEventListener("seeked",this.onSeeked);video.addEventListener("ratechange",this.onRate);
     }
     findIndex(t){
-      // Khi các cue chồng lấn thời gian, chọn cue bắt đầu muộn nhất
-      // đang bao phủ thời điểm tua đến, không chọn cue cũ có endTime dài.
-      let activeIndex=-1,futureIndex=this.sentences.length;
+      // Xác định cue bắt đầu gần nhất trước thời điểm tua đến.
+      // Không để cue cũ có endTime bất thường/chồng lấn giữ quyền ưu tiên.
+      let lastStarted=-1,futureIndex=this.sentences.length;
       for(let i=0;i<this.sentences.length;i++){
-        const item=this.sentences[i];
-        const start=Number(item.startTime)||0,end=Number(item.endTime)||0;
-        if(start<=t+.25&&end>=t-.25)activeIndex=i;
-        else if(start>t+.25&&futureIndex===this.sentences.length)futureIndex=i;
+        const item=this.sentences[i],start=Number(item.startTime)||0;
+        if(start<=t+.25)lastStarted=i;
+        else if(futureIndex===this.sentences.length)futureIndex=i;
       }
-      return activeIndex>=0?activeIndex:futureIndex;
+      if(lastStarted>=0&&(Number(this.sentences[lastStarted].endTime)||0)>=t-.25)return lastStarted;
+      return futureIndex;
     }
     preload(){
       if(!this.active||!this.prepare)return;
