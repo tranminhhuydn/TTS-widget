@@ -12,7 +12,18 @@
       video.addEventListener("ended",this.onPause);video.addEventListener("seeking",this.onSeeking);
       video.addEventListener("seeked",this.onSeeked);video.addEventListener("ratechange",this.onRate);
     }
-    findIndex(t){const i=this.sentences.findIndex(s=>s.endTime>=t-.25);return i<0?this.sentences.length:i;}
+    findIndex(t){
+      // Khi các cue chồng lấn thời gian, chọn cue bắt đầu muộn nhất
+      // đang bao phủ thời điểm tua đến, không chọn cue cũ có endTime dài.
+      let activeIndex=-1,futureIndex=this.sentences.length;
+      for(let i=0;i<this.sentences.length;i++){
+        const item=this.sentences[i];
+        const start=Number(item.startTime)||0,end=Number(item.endTime)||0;
+        if(start<=t+.25&&end>=t-.25)activeIndex=i;
+        else if(start>t+.25&&futureIndex===this.sentences.length)futureIndex=i;
+      }
+      return activeIndex>=0?activeIndex:futureIndex;
+    }
     preload(){
       if(!this.active||!this.prepare)return;
       const end=Math.min(this.sentences.length,this.index+this.preloadAhead);
