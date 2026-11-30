@@ -152,6 +152,8 @@ function loadState() {
     $("rotateVoices").checked=!!response.rotateVoices;$("autoLanguage").checked=response.autoLanguage!==false;
     browserVoiceOptions=response.voices||[];const select=$("voices");select.innerHTML="";
     (response.voices||[]).forEach(voice=>{const option=document.createElement("option");option.value=voice.voiceURI;option.textContent=voice.name+" ("+voice.lang+")";option.selected=(response.voiceURIs||[]).includes(voice.voiceURI);select.append(option);});
+    $("subtitleSourceLanguage").value=response.subtitleSourceLanguage||"auto";
+    $("subtitleTargetLanguage").value=response.subtitleTargetLanguage||"vi";
     applyTextFilterSettings(response.textFilters);
     if(response.lastError)showStatus("Lỗi VieNeu: "+response.lastError);
     else if((response.engine==="vieneu"||response.engine==="vieneu-gpu")&&response.enabled)showStatus("VieNeu "+(response.engine==="vieneu-gpu"?"GPU":"CPU")+": "+(response.preloadedAudio||0)+" audio đã tạo sẵn; "+(response.pendingAudio||0)+" đang xử lý.");
@@ -196,6 +198,14 @@ $("voices").addEventListener("change", event => {
 });
 $("rotateVoices").addEventListener("change", event => send("SET_ROTATE", event.target.checked));
 $("autoLanguage").addEventListener("change", event => send("SET_AUTO_LANGUAGE", event.target.checked));
+$("subtitleSourceLanguage").addEventListener("change", event => send("SET_SUBTITLE_SOURCE_LANGUAGE", event.target.value, response => {
+  if(response?.error) showStatus(response.error);
+  else showStatus("Đã lưu ngôn ngữ phụ đề nguồn.");
+}));
+$("subtitleTargetLanguage").addEventListener("change", event => send("SET_SUBTITLE_TARGET_LANGUAGE", event.target.value, response => {
+  if(response?.error) showStatus(response.error);
+  else showStatus(event.target.value==="none"?"Đã tắt dịch phụ đề.":"Đã lưu ngôn ngữ đích: "+event.target.selectedOptions[0].textContent+".");
+}));
 
 
 document.querySelectorAll(".engine-card").forEach(card => {
