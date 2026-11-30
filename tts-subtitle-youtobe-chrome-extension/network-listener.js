@@ -44,7 +44,7 @@
       const response=await fetch(requestUrl.toString(),{credentials:"include"});
       const body=await response.text();
       if(!response.ok)throw Error("YouTube trả HTTP "+response.status+" khi lấy phụ đề.");
-      if(!body.trim())throw Error("YouTube trả về response rỗng (HTTP "+response.status+"). Kiểm tra track phụ đề và tham số tlang.");
+      // Gửi cả response rỗng về content.js để chẩn đoán dựa trên track và tlang thực tế.
       window.postMessage({source:"tts-subtitle-network",type:"TRANSLATED_TIMEDTEXT_RESPONSE",requestId:data.requestId,url:response.url||requestUrl.toString(),body,status:response.status,contentType:response.headers.get("content-type")||""},location.origin);
     }catch(error){window.postMessage({source:"tts-subtitle-network",type:"TRANSLATED_TIMEDTEXT_RESPONSE",requestId:data.requestId,url:data.url,body:"",error:error.message},location.origin);}
   });
