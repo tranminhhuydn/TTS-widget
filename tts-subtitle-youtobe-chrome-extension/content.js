@@ -371,7 +371,12 @@
       const key=m.type==="SET_SUBTITLE_SOURCE_LANGUAGE"?"subtitleSourceLanguage":"subtitleTargetLanguage";
       const allowed=key==="subtitleSourceLanguage"?["auto","en","vi","ja","ko","zh","ms","id","th","fr","de","es","ru"]:["none","en","vi","ja","ko","zh","ms","id","th","fr","de","es","ru"];
       if(!allowed.includes(m.value)){send({error:"Ngôn ngữ phụ đề không hợp lệ."});return;}
-      saveVideoSettings({[key]:m.value},result=>send(result.error?result:{[key]:m.value}));
+      const wasEnabled=enabled;
+      saveVideoSettings({[key]:m.value},result=>{
+        if(result.error){send(result);return;}
+        if(wasEnabled)activate().then(()=>send({[key]:m.value,enabled:true})).catch(error=>send({error:error.message}));
+        else send({[key]:m.value,enabled:false});
+      });
       return;
     }
     const key={SET_RATE:"rate",SET_VOLUME:"volume",SET_VOICES:"voiceURIs",SET_ROTATE:"rotateVoices",SET_AUTO_LANGUAGE:"autoLanguage"}[m.type];
