@@ -102,6 +102,11 @@
     <details class="advanced">
       <summary><span class="advanced-title"><span class="advanced-icon">⚙</span><span><strong>Thiết lập nâng cao</strong><small>Tùy chỉnh cách đọc phụ đề</small></span></span><span class="summary-chevron">⌄</span></summary>
       <div class="advanced-content">
+        <div class="subtitle-download-panel">
+          <div><strong>Tải phụ đề YouTube</strong><small>Tải dữ liệu JSON3 trực tiếp từ /api/timedtext của video hiện tại</small></div>
+          <button id="downloadTimedtext" class="editor-secondary" type="button">⇩ Tải file subtitle</button>
+          <p id="downloadTimedtextStatus" role="status" aria-live="polite"></p>
+        </div>
   
         <label class="field-label" for="readingMode">Chế độ đọc phụ đề</label>
         <select id="readingMode" class="control">
