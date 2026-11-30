@@ -25,6 +25,18 @@
         </label>
       </div>
       <div class="status-line"><span class="status-dot"></span><p id="status" class="status" role="status" aria-live="polite">Đang kiểm tra trang...</p></div>
+      <div class="subtitle-language-settings playback-language-settings">
+        <div class="section-heading"><span class="section-label">NGÔN NGỮ PHỤ ĐỀ</span></div>
+        <label class="field-label" for="subtitleSourceLanguage">Ngôn ngữ nguồn</label>
+        <select id="subtitleSourceLanguage" class="control">
+          <option value="auto">Tự động nhận diện</option><option value="en">Tiếng Anh</option><option value="vi">Tiếng Việt</option><option value="ja">Tiếng Nhật</option><option value="ko">Tiếng Hàn</option><option value="zh">Tiếng Trung</option><option value="ms">Tiếng Mã Lai</option><option value="id">Tiếng Indonesia</option><option value="th">Tiếng Thái</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option><option value="es">Tiếng Tây Ban Nha</option><option value="ru">Tiếng Nga</option>
+        </select>
+        <label class="field-label" for="subtitleTargetLanguage">Ngôn ngữ đích</label>
+        <select id="subtitleTargetLanguage" class="control">
+          <option value="vi">Tiếng Việt</option><option value="none">Không dịch · Giữ nguyên</option><option value="en">Tiếng Anh</option><option value="ja">Tiếng Nhật</option><option value="ko">Tiếng Hàn</option><option value="zh">Tiếng Trung</option><option value="ms">Tiếng Mã Lai</option><option value="id">Tiếng Indonesia</option><option value="th">Tiếng Thái</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option><option value="es">Tiếng Tây Ban Nha</option><option value="ru">Tiếng Nga</option>
+        </select>
+        <p class="field-help">Chọn phụ đề nguồn và ngôn ngữ đích khi YouTube hỗ trợ dịch.</p>
+      </div>
     </section>
 
     <section class="section engine-section">
@@ -87,18 +99,7 @@
     <details class="advanced">
       <summary><span class="advanced-title"><span class="advanced-icon">⚙</span><span><strong>Thiết lập nâng cao</strong><small>Tùy chỉnh cách đọc phụ đề</small></span></span><span class="summary-chevron">⌄</span></summary>
       <div class="advanced-content">
-        <div class="subtitle-language-settings">
-          <div class="section-heading"><span class="section-label">NGÔN NGỮ PHỤ ĐỀ</span></div>
-          <label class="field-label" for="subtitleSourceLanguage">Ngôn ngữ nguồn</label>
-          <select id="subtitleSourceLanguage" class="control">
-            <option value="auto">Tự động nhận diện</option><option value="en">Tiếng Anh</option><option value="vi">Tiếng Việt</option><option value="ja">Tiếng Nhật</option><option value="ko">Tiếng Hàn</option><option value="zh">Tiếng Trung</option><option value="ms">Tiếng Mã Lai</option><option value="id">Tiếng Indonesia</option><option value="th">Tiếng Thái</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option><option value="es">Tiếng Tây Ban Nha</option><option value="ru">Tiếng Nga</option>
-          </select>
-          <label class="field-label" for="subtitleTargetLanguage">Ngôn ngữ đích</label>
-          <select id="subtitleTargetLanguage" class="control">
-            <option value="vi">Tiếng Việt</option><option value="none">Không dịch · Giữ nguyên</option><option value="en">Tiếng Anh</option><option value="ja">Tiếng Nhật</option><option value="ko">Tiếng Hàn</option><option value="zh">Tiếng Trung</option><option value="ms">Tiếng Mã Lai</option><option value="id">Tiếng Indonesia</option><option value="th">Tiếng Thái</option><option value="fr">Tiếng Pháp</option><option value="de">Tiếng Đức</option><option value="es">Tiếng Tây Ban Nha</option><option value="ru">Tiếng Nga</option>
-          </select>
-          <p class="field-help">Tự động chọn track nguồn phù hợp. YouTube sẽ dịch sang ngôn ngữ đích nếu bản dịch được hỗ trợ.</p>
-        </div>
+  
         <label class="field-label" for="readingMode">Chế độ đọc phụ đề</label>
         <select id="readingMode" class="control">
           <option value="story">Kể chuyện · Ghép câu tự nhiên</option>
@@ -123,12 +124,18 @@
     </section>
     <section id="editorPanel" class="tab-panel" hidden>
       <div class="editor-heading"><div><h2>Biên soạn phụ đề</h2><p id="editorVideoTitle">Đang tải video hiện tại...</p></div><button id="editorReload" class="editor-secondary" type="button">↻ Tải lại</button></div>
+      <div class="editor-import-row">
+        <button id="editorImport" class="editor-secondary" type="button">⇧ Nhập file JSON3</button>
+        <input id="editorImportFile" type="file" accept=".json3,.json,application/json,text/plain" hidden>
+        <span class="editor-import-hint">Phụ đề YouTube JSON3</span>
+      </div>
       <div class="editor-toolbar"><div class="editor-toolbar-top"><span id="editorCount">0 đoạn phụ đề</span></div><div class="editor-toolbar-actions"><button id="editorAdd" class="editor-primary" type="button" title="Thêm đoạn phụ đề">＋ Thêm đoạn</button><button id="editorSave" class="editor-primary editor-save" type="button" title="Lưu biên tập">💾 Lưu biên tập</button><button id="editorReset" class="editor-secondary editor-reset" type="button" title="Khôi phục phụ đề gốc">↶ Khôi phục gốc</button></div></div>
       <p class="editor-help">Thời gian tính bằng giây. Bạn có thể sửa nội dung, thời điểm bắt đầu/kết thúc, nhảy đến đoạn đang biên tập hoặc xóa đoạn.</p>
       <div id="editorStatus" class="editor-status" role="status" aria-live="polite">Đang tải phụ đề...</div><div id="editorCueList" class="editor-cue-list"></div>
       <p class="editor-note">Bản biên tập được lưu riêng theo video, không thay đổi phụ đề gốc YouTube.</p>
     </section>
   </main>
+  <script src="subtitle-parser.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
