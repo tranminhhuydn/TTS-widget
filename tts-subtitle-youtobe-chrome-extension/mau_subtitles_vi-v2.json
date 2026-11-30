@@ -1,0 +1,95 @@
+{
+  "wireMagic": "pb3",
+  "pens": [
+    {}
+  ],
+  "wsWinStyles": [
+    {}
+  ],
+  "wpWinPositions": [
+    {}
+  ],
+  "events": [
+    {
+      "tStartMs": 82000,
+      "dDurationMs": 4000,
+      "segs": [
+        {
+          "utf8": "Yêu tộc, thì phải có dáng vẻ của yêu tộc"
+        }
+      ]
+    },
+    {
+      "tStartMs": 93000,
+      "dDurationMs": 3000,
+      "segs": [
+        {
+          "utf8": "Tìm thấy ngươi rồi"
+        }
+      ]
+    },
+    {
+      "tStartMs": 131000,
+      "dDurationMs": 2000,
+      "segs": [
+        {
+          "utf8": "Nhất họa khai thiên định âm dương"
+        }
+      ]
+    },
+    {
+      "tStartMs": 133000,
+      "dDurationMs": 3000,
+      "segs": [
+        {
+          "utf8": "Quái tượng thành liệt trấn bát phương"
+        }
+      ]
+    },
+    {
+      "tStartMs": 151000,
+      "dDurationMs": 4000,
+      "segs": [
+        {
+          "utf8": "Giả thần giả quỷ, đốt sạch bằng một ngọn lửa là xong"
+        }
+      ]
+    },
+    {
+      "tStartMs": 156000,
+      "dDurationMs": 4000,
+      "segs": [
+        {
+          "utf8": "Vậy thì hãy bị sơn hà này nghiền nát đi"
+        }
+      ]
+    },
+    {
+      "tStartMs": 164000,
+      "dDurationMs": 3000,
+      "segs": [
+        {
+          "utf8": "Đợi đã, thiếu một chút nữa"
+        }
+      ]
+    },
+    {
+      "tStartMs": 172000,
+      "dDurationMs": 4000,
+      "segs": [
+        {
+          "utf8": "Bút để khởi phong lôi, nhất tự tỏa càn khôn"
+        }
+      ]
+    },
+    {
+      "tStartMs": 242000,
+      "dDurationMs": 5000,
+      "segs": [
+        {
+          "utf8": "Khảm thủy trấn ly hỏa, vạn kiếm giai quy nguyên, đi!"
+        }
+      ]
+    }
+  ]
+}
