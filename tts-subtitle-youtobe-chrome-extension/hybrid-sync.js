@@ -3,10 +3,10 @@
   class HybridSync {
     constructor({video,sentences,speak,prepare,cancel,resetPreload,pauseSpeech,resumeSpeech,onStatus,onError}) {
       Object.assign(this,{video,sentences,speak,prepare,cancel,resetPreload,pauseSpeech,resumeSpeech,onStatus,onError});
-      this.index=0;this.active=false;this.waiting=false;this.speaking=false;this.session=0;this.timer=null;
+      this.index=0;this.active=false;this.waiting=false;this.seeking=false;this.speaking=false;this.session=0;this.timer=null;
       this.preparing=new Set();this.preloadAttempted=new Set();this.preloadAhead=20;
       this.onPlay=()=>this.resume();this.onPause=()=>this.pause();this.onSeeking=()=>this.seek();
-      this.onSeeked=()=>{this.waiting=this.video.paused;if(!this.waiting){this.preload();this.tick();}};
+      this.onSeeked=()=>{this.seeking=false;this.index=this.findIndex(this.video.currentTime);this.waiting=this.video.paused;if(!this.waiting){this.resumeSpeech();this.preload();this.tick();}};
       this.onRate=()=>this.tick();
       video.addEventListener("play",this.onPlay);video.addEventListener("pause",this.onPause);
       video.addEventListener("ended",this.onPause);video.addEventListener("seeking",this.onSeeking);
@@ -41,11 +41,11 @@
       this.preload();this.tick();this.timer=setInterval(()=>{this.preload();this.tick();},200);
     }
     pause(){if(this.active){this.pauseSpeech();this.onStatus("paused");}}
-    resume(){if(this.active){this.waiting=false;this.resumeSpeech();this.preload();this.tick();}}
+    resume(){if(this.active&&!this.seeking){this.waiting=false;this.resumeSpeech();this.preload();this.tick();}}
     seek(){
       if(!this.active)return;
-      this.session++;this.cancel();this.resetPreload?.();this.preparing.clear();this.preloadAttempted.clear();
-      this.speaking=false;this.index=this.findIndex(this.video.currentTime);this.waiting=true;this.onStatus("resync");
+      this.seeking=true;this.waiting=true;this.session++;this.cancel();this.resetPreload?.();this.preparing.clear();this.preloadAttempted.clear();
+      this.speaking=false;this.onStatus("resync");
     }
     tick(){
       if(!this.active)return;
