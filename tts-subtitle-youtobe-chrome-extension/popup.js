@@ -165,7 +165,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
   const tab = tabs[0];
   if (!tab?.url || !/^https:\/\/(www\.)?youtube\.com\//.test(tab.url)) {
     showStatus("Hãy mở video trên YouTube.");
-    ["enabled", "engine", "vieneuVoices", "readingMode", "rate", "volume", "voices", "rotateVoices", "autoLanguage", "stop", "refreshVieNeuVoices"]
+    ["enabled", "engine", "vieneuVoices", "readingMode", "rate", "volume", "voices", "rotateVoices", "autoLanguage", "autoRate", "stop", "refreshVieNeuVoices"]
       .forEach(id => { $(id).disabled = true; });
     return;
   }
