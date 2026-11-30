@@ -25,7 +25,7 @@
       const url=new URL(data.url,location.href),id=new URL(location.href).searchParams.get("v");
       if(!id||data.pageVideoId!==id||(url.searchParams.get("v")&&url.searchParams.get("v")!==id))return;
       const payload=window.TTSSubtitleParser.parseText(data.body);
-      if(Array.isArray(payload?.events)&&payload.events.length)capturedTimedtext={url:data.url,payload,pageVideoId:data.pageVideoId};
+      if(Array.isArray(payload?.events)&&payload.events.length)capturedTimedtext={url:data.url,payload,body:data.body,pageVideoId:data.pageVideoId};
     }catch(error){console.warn("[TTS Subtitle] Không đọc được response timedtext:",error.message);}
   });
   // Yêu cầu Network Listener phát lại JSON3 nếu YouTube đã tải phụ đề trước document_idle.
@@ -256,7 +256,7 @@
           reject(Error("YouTube trả response rỗng (HTTP "+(data.status??"không rõ")+"). Track nguồn: "+requestInfo.sourceLanguage+"; loại: "+requestInfo.kind+"; isTranslatable: "+requestInfo.isTranslatable+"; ngôn ngữ đích: "+requestInfo.targetLanguage+"; tlang gửi đi: "+requestInfo.tlang+". Mở Console để xem chẩn đoán chi tiết."));
           return;
         }
-        try{const payload=window.TTSSubtitleParser.parseText(data.body);if(!Array.isArray(payload?.events)||!payload.events.length){reject(Error("YouTube trả dữ liệu nhưng không có cue phụ đề. Track nguồn: "+requestInfo.sourceLanguage+"; tlang: "+requestInfo.tlang+"."));return;}resolve({payload,url:data.url});}catch(error){reject(Error("Không phân tích được dữ liệu phụ đề YouTube: "+error.message));}
+        try{const payload=window.TTSSubtitleParser.parseText(data.body);if(!Array.isArray(payload?.events)||!payload.events.length){reject(Error("YouTube trả dữ liệu nhưng không có cue phụ đề. Track nguồn: "+requestInfo.sourceLanguage+"; tlang: "+requestInfo.tlang+"."));return;}resolve({payload,url:data.url,body:data.body});}catch(error){reject(Error("Không phân tích được dữ liệu phụ đề YouTube: "+error.message));}
       };
       window.addEventListener("message",onMessage);
       window.postMessage({source:"tts-subtitle-content",type:"FETCH_TRANSLATED_TIMEDTEXT",requestId,url:url.toString(),videoId:currentVideoId()},location.origin);
@@ -387,6 +387,46 @@
     if(m.type==="TTS_PREEMPT"){deactivate(false);send({stopped:true,reason:"another-tab"});return;}
     if(m.type==="GET_STATE"){ensureCurrentVideoSettings(()=>{const currentVideo=document.querySelector("video.html5-main-video")||document.querySelector("video");send({...response(),videoTitle:document.title.replace(/ - YouTube$/,""),currentTime:currentVideo?.currentTime||0,videoPaused:currentVideo?.paused??true});});return true;}
     if(m.type==="GET_EDITOR_DATA"){getEditorData().then(data=>send(data)).catch(error=>send({error:error.message,videoId:currentVideoId()}));return true;}
+    if(m.type==="DOWNLOAD_TIMEDTEXT"){
+      (async()=>{
+        const id=currentVideoId();
+        if(!id)throw Error("Không xác định được video YouTube hiện tại.");
+        const tracks=playerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks||[];
+        if(!tracks.length)throw Error("Video hiện tại không có track phụ đề từ YouTube.");
+        const preferred=(navigator.language||"vi").split("-")[0].toLowerCase();
+        const source=settings.subtitleSourceLanguage||"auto";
+        const target=settings.subtitleTargetLanguage||"vi";
+        const needsTranslation=!!target&&target!=="none";
+        const matches=t=>!!t.languageCode&&(source==="auto"||t.languageCode.toLowerCase()===source||t.languageCode.toLowerCase().startsWith(source+"-"));
+        const pick=list=>list.find(t=>!needsTranslation||t.isTranslatable!==false)||list[0]||null;
+        let selected;
+        if(source==="auto"){
+          const preferredTracks=tracks.filter(t=>t.languageCode?.toLowerCase().startsWith(preferred));
+          const viTracks=tracks.filter(t=>t.languageCode?.toLowerCase().startsWith("vi"));
+          selected=pick(preferredTracks)||pick(viTracks)||pick(tracks);
+        }else selected=pick(tracks.filter(matches));
+        if(!selected)throw Error("Không tìm thấy track phụ đề phù hợp với ngôn ngữ nguồn đã chọn.");
+        await ensureYouTubeCaptionsEnabled();
+        if(id!==currentVideoId())throw Error("Video đã thay đổi. Hãy thử lại.");
+        window.postMessage({source:"tts-subtitle-content",type:"GET_TIMEDTEXT_CACHE"},location.origin);
+        let playerUrl="";
+        let captured=capturedTimedtext?.pageVideoId===id?capturedTimedtext:null;
+        if(!captured){
+          try{captured=await waitForTimedtext(selected.languageCode,loadToken);}catch(_){}
+        }
+        if(id!==currentVideoId())throw Error("Video đã thay đổi. Hãy thử lại.");
+        if(captured){
+          try{
+            const u=new URL(captured.url,location.href);
+            if((u.searchParams.get("v")||id)===id&&(u.searchParams.get("lang")||"")===selected.languageCode)playerUrl=u.toString();
+          }catch(_){}
+        }
+        const result=await requestTrackTimedtext(selected,target,selected.languageCode,loadToken,playerUrl);
+        if(id!==currentVideoId())throw Error("Video đã thay đổi trong lúc tải phụ đề. Không xuất file để tránh nhầm video.");
+        send({ok:true,videoId:id,title:document.title.replace(/ - YouTube$/,""),language:selected.languageCode,targetLanguage:target||"none",url:result.url,body:result.body});
+      })().catch(error=>send({error:error.message,videoId:currentVideoId()}));
+      return true;
+    }
     if(m.type==="SEEK_TO_TIME"){const targetVideo=document.querySelector("video.html5-main-video")||document.querySelector("video");if(!targetVideo){send({error:"Không tìm thấy video."});return;}targetVideo.currentTime=Math.max(0,Number(m.value)||0);const player=document.getElementById("movie_player");const playResult=targetVideo.play();if(playResult&&typeof playResult.catch==="function")playResult.catch(()=>{if(player&&typeof player.playVideo==="function")player.playVideo();});else if(player&&typeof player.playVideo==="function")player.playVideo();send({ok:true,currentTime:targetVideo.currentTime});return;}
     if(m.type==="PAUSE_VIDEO"){const targetVideo=document.querySelector("video.html5-main-video")||document.querySelector("video");if(!targetVideo){send({error:"Không tìm thấy video."});return;}targetVideo.pause();send({ok:true,videoPaused:true,currentTime:targetVideo.currentTime});return;}
     if(m.type==="SAVE_EDITOR_DATA"){const id=currentVideoId();if(!id||m.videoId!==id){send({error:"Video đã thay đổi. Hãy tải lại Editor trước khi lưu."});return;}const cues=normalizeEditorCues(m.cues);if(!cues.length){send({error:"Bản biên tập cần có ít nhất một đoạn phụ đề hợp lệ."});return;}const key=editorKey(id),doc={version:2,videoId:id,updatedAt:Date.now(),cues};chrome.storage.local.set({[key]:doc},()=>{if(chrome.runtime.lastError){send({error:"Không lưu được: "+chrome.runtime.lastError.message});return;}editorCues=cues;editorVideoId=id;editorCustomActive=true;ensureSubtitleOverlay();renderSubtitleOverlay();if(enabled)activate().then(()=>send({ok:true,cues})).catch(error=>send({error:error.message}));else send({ok:true,cues});});return true;}
