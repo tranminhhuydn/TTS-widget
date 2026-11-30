@@ -95,7 +95,7 @@
   function cancel(){
     try{speechSynthesis.cancel();}catch(_){}
     utterance=null;
-    if(activeAudio){activeAudio.onended=null;activeAudio.onerror=null;activeAudio.pause();activeAudio.src="";activeAudio=null;}
+    if(activeAudio){activeAudio.onended=null;activeAudio.onerror=null;activeAudio.pause();activeAudio.src="";activeAudio=null;activeAudioItem=null;}
     if(activeAudioUrl){URL.revokeObjectURL(activeAudioUrl);activeAudioUrl=null;}
     if(activeAudioResolve){const resolve=activeAudioResolve;activeAudioResolve=null;resolve();}
   }
@@ -175,7 +175,7 @@
   function effectiveSpeechRate(item){
     const base=Math.max(.5,Math.min(2,Number(settings.rate)||1));
     if(!settings.autoRate)return base;
-    const text=applyTextFilters(item?.text||"").replace(/\\s+/g," ").trim();
+    const text=applyTextFilters(item?.text||"").replace(/\s+/g," ").trim();
     const duration=Math.max(.5,(Number(item?.endTime)||0)-(Number(item?.startTime)||0));
     const chars=Array.from(text).length;
     // Mức tham chiếu 15 ký tự/giây ở tốc độ 1.0x; giới hạn hệ số để giọng vẫn tự nhiên.
@@ -443,6 +443,7 @@
   chrome.storage.local.get(DEFAULTS,stored=>{settings={...DEFAULTS,...stored};if(!Array.isArray(settings.vieneuVoices)||!settings.vieneuVoices.length)settings.vieneuVoices=[settings.vieneuVoice||"Pham Tuyen"];enabled=false;loadVideoSettings(currentVideoId());});
   document.addEventListener("yt-navigate-start",()=>{
     resumeAfterNavigation=enabled;
+    if(rateChangeVideo){rateChangeVideo.removeEventListener("ratechange",handleVideoRateChange);rateChangeVideo=null;}
     if(enabled){loadToken++;if(engine){engine.destroy();engine=null;}resetPreload();audioCache.clear();cancel();sentences=[];track=null;clearSubtitleOverlay();video=null;status="loading";}
     capturedTimedtext=null;editorCues=[];editorVideoId=null;editorCustomActive=false;
   });
