@@ -45,34 +45,26 @@
       host === "gemini.google.com" ||
       host.endsWith(".gemini.google.com");
 
-    const readableBlockSelector = "article, section, p, h1, h2, h3, h4, h5, h6, li, blockquote, pre";
+    const readableBlockSelector = "main, article, section, #container, .container, #content, .content, p, h1, h2, h3, h4, h5, h6, li, blockquote, pre";
     const hasReadableBlocks = (element) =>
       !!element &&
       (element.matches(readableBlockSelector) || !!element.querySelector(readableBlockSelector)) &&
       (element.innerText || element.textContent || "").trim().length > 0;
 
-    // AI chat interfaces commonly create one <article> per message.
-    // Observe the stable conversation container instead of the first message.
+    // AI chat pages need a stable main root because messages are appended.
     if (isAiConversation) {
       const main = document.querySelector("main");
       if (hasReadableBlocks(main)) return "main";
     }
 
-    // Prefer semantic article/main regions before generic site containers.
-    if (hasReadableBlocks(document.querySelector("article"))) return "article";
-
-    const main = document.querySelector("main");
-    if (hasReadableBlocks(main)) return "main";
-
-    // Many websites place the actual page text in #container or .container.
-    // Check both forms, then the common #content/.content conventions.
-    const contentSelectors = ["#container", ".container", "#content", ".content"];
+    // Choose the highest-priority available root. ReaderManager builds the
+    // complete ordered block array and removes overlapping descendants.
+    const contentSelectors = ["main", "article", "section", "#container", ".container", "#content", ".content"];
     for (const candidateSelector of contentSelectors) {
       const candidate = document.querySelector(candidateSelector);
       if (hasReadableBlocks(candidate)) return candidateSelector;
     }
 
-    // Last resort: use the whole page only when it contains readable blocks.
     const body = document.body;
     if (hasReadableBlocks(body)) return "body";
     return null;
