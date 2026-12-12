@@ -46,7 +46,9 @@
       host.endsWith(".gemini.google.com");
 
     const hasReadableBlocks = (element) =>
-      !!element && !!element.querySelector("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre");
+      !!element &&
+      !!element.querySelector("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre") &&
+      (element.innerText || element.textContent || "").trim().length > 0;
 
     // AI chat interfaces commonly create one <article> per message.
     // Observe the stable conversation container instead of the first message.
@@ -55,16 +57,23 @@
       if (hasReadableBlocks(main)) return "main";
     }
 
-    // For ordinary article-oriented sites, retain the narrower article scope.
+    // Prefer semantic article/main regions before generic site containers.
     if (hasReadableBlocks(document.querySelector("article"))) return "article";
 
     const main = document.querySelector("main");
     if (hasReadableBlocks(main)) return "main";
 
-    const bodyBlocks = document.body
-      ? document.body.querySelectorAll("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre")
-      : [];
-    if (bodyBlocks.length >= 1) return "body";
+    // Many websites place the actual page text in #container or .container.
+    // Check both forms, then the common #content/.content conventions.
+    const contentSelectors = ["#container", ".container", "#content", ".content"];
+    for (const candidateSelector of contentSelectors) {
+      const candidate = document.querySelector(candidateSelector);
+      if (hasReadableBlocks(candidate)) return candidateSelector;
+    }
+
+    // Last resort: use the whole page only when it contains readable blocks.
+    const body = document.body;
+    if (hasReadableBlocks(body)) return "body";
     return null;
   }
 
