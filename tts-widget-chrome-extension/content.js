@@ -47,7 +47,7 @@
 
     const hasReadableBlocks = (element) =>
       !!element &&
-      !!element.querySelector("p, h1, h2, h3, h4, h5, h6, li, blockquote, pre") &&
+      !!element.querySelector("section, p, h1, h2, h3, h4, h5, h6, li, blockquote, pre") &&
       (element.innerText || element.textContent || "").trim().length > 0;
 
     // AI chat interfaces commonly create one <article> per message.
