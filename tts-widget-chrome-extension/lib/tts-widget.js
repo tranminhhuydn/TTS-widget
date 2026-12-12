@@ -238,16 +238,20 @@ class ReaderManager {
     this.source=document.querySelector(config.contentSelector);
     if(!this.source){this.blocks=[];this.active=-1;return false;}
     const nextBlocks=[];
-    const candidates=Array.from(this.source.querySelectorAll("section,p,h1,h2,h3,h4,h5,h6,li,blockquote,pre"));
+    const blockSelector="article,section,p,h1,h2,h3,h4,h5,h6,li,blockquote,pre";
+    const candidates=[
+      ...(this.source.matches(blockSelector)?[this.source]:[]),
+      ...this.source.querySelectorAll(blockSelector)
+    ];
     // Some dynamic pages keep duplicate/hidden renderings of the same list.
     // Track exact list-item text per list container to avoid enqueuing both copies.
     const seenListItems=new WeakMap();
     candidates.forEach(el=>{
       const style=window.getComputedStyle(el);
       if(style.display==="none"||style.visibility==="hidden"||el.getClientRects().length===0)return;
-      // Read a <section> as one block only when it has no semantic text blocks inside.
-      // Otherwise its paragraphs/headings are read individually to avoid duplicate speech.
-      if(el.tagName==="SECTION"&&el.querySelector("p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,section"))return;
+      // Read <article>/<section> as one block only when they have no semantic
+      // text blocks inside. Otherwise read their child blocks to avoid duplicate speech.
+      if(["ARTICLE","SECTION"].includes(el.tagName)&&el.querySelector("article,section,p,h1,h2,h3,h4,h5,h6,li,blockquote,pre"))return;
       if(!["LI","BLOCKQUOTE","PRE"].includes(el.tagName)&&el.closest("li,blockquote,pre"))return;
       if(el.tagName==="LI"&&el.parentElement?.closest("blockquote,pre"))return;
       let text;
