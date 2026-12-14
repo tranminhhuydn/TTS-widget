@@ -238,71 +238,94 @@ class ReaderManager {
     this.source=document.querySelector(config.contentSelector);
     if(!this.source){this.blocks=[];this.active=-1;return false;}
     const nextBlocks=[];
-    // Selector priority: broad structural regions first, then generic
-    // containers, and finally granular text blocks.
-    const selectorGroups=[
-      ["main"],
-      ["article"],
-      ["section"],
-      ["#container",".container","#content",".content"],
-      ["p","h1","h2","h3","h4","h5","h6","li","blockquote","pre"]
-    ];
-    const selected=[];
-    const selectedSet=new Set();
-    const isVisible=el=>{
-      const style=window.getComputedStyle(el);
-      return style.display!=="none"&&style.visibility!=="hidden"&&el.getClientRects().length>0;
-    };
-    for(const group of selectorGroups){
-      const selector=group.join(",");
-      const matches=[
-        ...(this.source.matches(selector)?[this.source]:[]),
-        ...this.source.querySelectorAll(selector)
-      ];
-      matches.forEach(el=>{
-        if(!isVisible(el)||selectedSet.has(el))return;
-        // A previously selected ancestor already represents this subtree.
-        if(selected.some(parent=>parent.contains(el)))return;
-        // Prefer this higher-priority parent over any selected descendants.
-        for(let i=selected.length-1;i>=0;i--){
-          if(el.contains(selected[i])){
-            selectedSet.delete(selected[i]);
-            selected.splice(i,1);
+    if(config.contentDetectionMode!=="prioritized-array"){
+      // Legacy reader: collect only the established text blocks.
+      const candidates=Array.from(this.source.querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,blockquote,pre"));
+      const seenListItems=new WeakMap();
+      candidates.forEach(el=>{
+        const style=window.getComputedStyle(el);
+        if(style.display==="none"||style.visibility==="hidden"||el.getClientRects().length===0)return;
+        if(!["LI","BLOCKQUOTE","PRE"].includes(el.tagName)&&el.closest("li,blockquote,pre"))return;
+        if(el.tagName==="LI"&&el.parentElement?.closest("blockquote,pre"))return;
+        let text;
+        if(el.tagName==="LI"){
+          const clone=el.cloneNode(true);
+          clone.querySelectorAll("ul,ol").forEach(list=>list.remove());
+          text=(clone.innerText||clone.textContent||"").trim();
+          const list=el.parentElement;
+          if(list){
+            let seen=seenListItems.get(list);
+            if(!seen){seen=new Set();seenListItems.set(list,seen);}
+            const key=text.replace(/\\s+/g," ").trim();
+            if(key&&seen.has(key))return;
+            if(key)seen.add(key);
           }
+        }else{
+          text=(el.innerText||el.textContent||"").trim();
         }
-        selected.push(el);
-        selectedSet.add(el);
+        if(text)nextBlocks.push({element:el,text});
+      });
+    }else{
+      // Prioritized array: broad regions first, then granular text blocks.
+      const selectorGroups=[
+        ["main"],
+        ["article"],
+        ["section"],
+        ["#container",".container","#content",".content"],
+        ["p","h1","h2","h3","h4","h5","h6","li","blockquote","pre"]
+      ];
+      const selected=[];
+      const selectedSet=new Set();
+      const isVisible=el=>{
+        const style=window.getComputedStyle(el);
+        return style.display!=="none"&&style.visibility!=="hidden"&&el.getClientRects().length>0;
+      };
+      for(const group of selectorGroups){
+        const selector=group.join(",");
+        const matches=[
+          ...(this.source.matches(selector)?[this.source]:[]),
+          ...this.source.querySelectorAll(selector)
+        ];
+        matches.forEach(el=>{
+          if(!isVisible(el)||selectedSet.has(el))return;
+          if(selected.some(parent=>parent.contains(el)))return;
+          for(let i=selected.length-1;i>=0;i--){
+            if(el.contains(selected[i])){
+              selectedSet.delete(selected[i]);
+              selected.splice(i,1);
+            }
+          }
+          selected.push(el);
+          selectedSet.add(el);
+        });
+      }
+      selected.sort((a,b)=>{
+        if(a===b)return 0;
+        const position=a.compareDocumentPosition(b);
+        return position&Node.DOCUMENT_POSITION_FOLLOWING?-1:
+          position&Node.DOCUMENT_POSITION_PRECEDING?1:0;
+      });
+      const seenListItems=new WeakMap();
+      selected.forEach(el=>{
+        let text;
+        if(el.tagName==="LI"){
+          const clone=el.cloneNode(true);
+          clone.querySelectorAll("ul,ol").forEach(list=>list.remove());
+          text=(clone.innerText||clone.textContent||"").trim();
+          const list=el.parentElement;
+          if(list){
+            let seen=seenListItems.get(list);
+            if(!seen){seen=new Set();seenListItems.set(list,seen);}
+            const key=text.replace(/\\s+/g," ").trim();
+            if(key&&seen.has(key))return;
+            if(key)seen.add(key);
+          }
+        }else{
+          text=(el.innerText||el.textContent||"").trim();
+        }
+        if(text)nextBlocks.push({element:el,text});
       });
     }
-    // Read in DOM order, regardless of which selector group found each node.
-    selected.sort((a,b)=>{
-      if(a===b)return 0;
-      const position=a.compareDocumentPosition(b);
-      return position&Node.DOCUMENT_POSITION_FOLLOWING?-1:
-        position&Node.DOCUMENT_POSITION_PRECEDING?1:0;
-    });
-
-    // Avoid duplicate list items retained by dynamic page renderings.
-    const seenListItems=new WeakMap();
-    selected.forEach(el=>{
-      let text;
-      if(el.tagName==="LI"){
-        const clone=el.cloneNode(true);
-        clone.querySelectorAll("ul,ol").forEach(list=>list.remove());
-        text=(clone.innerText||clone.textContent||"").trim();
-        const list=el.parentElement;
-        if(list){
-          let seen=seenListItems.get(list);
-          if(!seen){seen=new Set();seenListItems.set(list,seen);}
-          const key=text.replace(/\\s+/g," ").trim();
-          if(key&&seen.has(key))return;
-          if(key)seen.add(key);
-        }
-      }else{
-        text=(el.innerText||el.textContent||"").trim();
-      }
-      if(text)nextBlocks.push({element:el,text});
-    });
     this.blocks=nextBlocks;
     this.active=-1;
     return true;
