@@ -48,8 +48,8 @@ if(contentDetectionMode){
       const value=contentDetectionMode.value==="prioritized-array"?"prioritized-array":"legacy";
       await chrome.storage.sync.set({contentDetectionMode:value});
       showStatus(value==="legacy"
-        ?"Đã lưu cách nhận diện cũ. Tải lại trang hoặc kích hoạt lại TTS-widget để áp dụng."
-        :"Đã lưu cách nhận diện bằng mảng ưu tiên. Tải lại trang hoặc kích hoạt lại TTS-widget để áp dụng.","success");
+        ?"Đã lưu cách nhận diện cũ. Tải lại trang để áp dụng."
+        :"Đã lưu cách nhận diện bằng mảng ưu tiên. Tải lại trang để áp dụng.","success");
     }catch(error){
       showStatus(error?.message||"Không lưu được phương thức nhận diện nội dung.","error");
     }finally{contentDetectionMode.disabled=false;}
