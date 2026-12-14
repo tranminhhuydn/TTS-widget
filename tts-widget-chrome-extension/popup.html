@@ -29,6 +29,16 @@
       <input id="ttsVolume" type="range" min="0" max="1" step="0.05" value="1">
     </section>
 
+    <section class="appearance-setting reader-mode-setting" aria-label="Phương thức nhận diện nội dung">
+      <h2>Phương thức nhận diện nội dung</h2>
+      <label class="font-size-row" for="contentDetectionMode"><span>Chế độ đọc</span></label>
+      <select id="contentDetectionMode">
+        <option value="legacy">Cách cũ – Tự động chọn vùng</option>
+        <option value="prioritized-array">Cách mới – Mảng ưu tiên</option>
+      </select>
+      <p class="setting-note">Cách cũ được chọn mặc định để ưu tiên hiệu suất. Thay đổi có hiệu lực khi tải lại trang hoặc kích hoạt lại widget.</p>
+    </section>
+
     <section class="appearance-setting" aria-label="Giao diện website">
       <h2>Giao diện website</h2>
       <label class="switch-row" for="darkModeToggle">
