@@ -256,7 +256,7 @@ class ReaderManager {
           if(list){
             let seen=seenListItems.get(list);
             if(!seen){seen=new Set();seenListItems.set(list,seen);}
-            const key=text.replace(/\\s+/g," ").trim();
+            const key=text.replace(/\s+/g," ").trim();
             if(key&&seen.has(key))return;
             if(key)seen.add(key);
           }
@@ -316,7 +316,7 @@ class ReaderManager {
           if(list){
             let seen=seenListItems.get(list);
             if(!seen){seen=new Set();seenListItems.set(list,seen);}
-            const key=text.replace(/\\s+/g," ").trim();
+            const key=text.replace(/\s+/g," ").trim();
             if(key&&seen.has(key))return;
             if(key)seen.add(key);
           }
@@ -368,10 +368,10 @@ class HighlightManager {
   word(index,charIndex,charLength,utteranceText){const s=this.settings.value,block=this.reader.blocks[index];if(!s.wordSync||!s.highlight||!block||!window.CSS?.highlights||typeof window.Highlight!=="function")return;
     try{window.CSS.highlights.delete("tts-widget-word");}catch(_){return;}
     const utterance=String(utteranceText||"");if(!utterance)return;
-    const collapse=value=>String(value).replace(/[\\s\\u00a0]+/g," ").trim();
+    const collapse=value=>String(value).replace(/[\s\\u00a0]+/g," ").trim();
     const spoken=collapse(utterance);if(!spoken)return;
     const chars=[],positions=[],walker=document.createTreeWalker(block.element,NodeFilter.SHOW_TEXT);let node;
-    while((node=walker.nextNode())){const value=node.textContent||"";for(let i=0;i<value.length;i++){const ch=value[i];if(/[\\s\\u00a0]/.test(ch)){if(chars.length&&chars[chars.length-1]!==" "){chars.push(" ");positions.push({node,offset:i});}}else{chars.push(ch);positions.push({node,offset:i});}}}
+    while((node=walker.nextNode())){const value=node.textContent||"";for(let i=0;i<value.length;i++){const ch=value[i];if(/[\s\\u00a0]/.test(ch)){if(chars.length&&chars[chars.length-1]!==" "){chars.push(" ");positions.push({node,offset:i});}}else{chars.push(ch);positions.push({node,offset:i});}}}
     const source=chars.join(""),base=source.indexOf(spoken);if(base<0)return;
     const rawIndex=Math.max(0,Math.min(utterance.length,Number(charIndex)||0));
     const prefix=collapse(utterance.slice(0,rawIndex));
