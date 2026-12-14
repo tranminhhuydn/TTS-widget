@@ -8,6 +8,7 @@ const pageFontEnabled = document.getElementById("pageFontEnabled");
 const pageFontSizeValue = document.getElementById("pageFontSizeValue");
 const ttsVolume = document.getElementById("ttsVolume");
 const ttsVolumeValue = document.getElementById("ttsVolumeValue");
+const contentDetectionMode = document.getElementById("contentDetectionMode");
 async function loadTtsVolume(){
   if(!ttsVolume)return;
   const stored=await chrome.storage.sync.get({ttsVolume:1});
@@ -34,6 +35,25 @@ async function saveTtsVolume(){
 if(ttsVolume){
   ttsVolume.addEventListener("input",()=>{ttsVolumeValue.textContent=Math.round(Number(ttsVolume.value)*100)+"%";});
   ttsVolume.addEventListener("change",()=>saveTtsVolume().catch(error=>showStatus(error?.message||"Không lưu được âm lượng.","error")));
+}
+async function loadContentDetectionMode(){
+  if(!contentDetectionMode)return;
+  const stored=await chrome.storage.sync.get({contentDetectionMode:"legacy"});
+  contentDetectionMode.value=stored.contentDetectionMode==="prioritized-array"?"prioritized-array":"legacy";
+}
+if(contentDetectionMode){
+  contentDetectionMode.addEventListener("change",async()=>{
+    contentDetectionMode.disabled=true;
+    try{
+      const value=contentDetectionMode.value==="prioritized-array"?"prioritized-array":"legacy";
+      await chrome.storage.sync.set({contentDetectionMode:value});
+      showStatus(value==="legacy"
+        ?"Đã lưu cách nhận diện cũ. Tải lại trang hoặc kích hoạt lại TTS-widget để áp dụng."
+        :"Đã lưu cách nhận diện bằng mảng ưu tiên. Tải lại trang hoặc kích hoạt lại TTS-widget để áp dụng.","success");
+    }catch(error){
+      showStatus(error?.message||"Không lưu được phương thức nhận diện nội dung.","error");
+    }finally{contentDetectionMode.disabled=false;}
+  });
 }
 async function loadAppearanceSettings(){const s=await chrome.storage.sync.get({darkMode:false,pageFontEnabled:false,pageFontSize:16});darkModeToggle.checked=s.darkMode===true;pageFontEnabled.checked=s.pageFontEnabled===true;pageFontSize.value=String(s.pageFontSize);pageFontSize.disabled=!pageFontEnabled.checked;pageFontSizeValue.textContent=s.pageFontSize+" px";}
 async function applyAppearanceToActiveTab(){
@@ -202,5 +222,6 @@ toggleButton.addEventListener("click", async () => {
 });
 
 loadAppearanceSettings().catch(error=>showStatus(error?.message||'Không tải được cài đặt giao diện.','error'));
+loadContentDetectionMode().catch(error=>showStatus(error?.message||"Không tải được phương thức nhận diện nội dung.","error"));
 loadTtsVolume().catch(error=>showStatus(error?.message||'Không tải được âm lượng TTS.','error'));
 refreshState();
