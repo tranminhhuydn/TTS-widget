@@ -112,4 +112,4 @@
     root.dataset.contentDetectionMode = contentDetectionMode;
     console.info("[TTS-widget Extension] Đã kích hoạt trên:", location.href, "| vùng nội dung:", selector);
   }
-})().catch(error => console.error("[TTS-widget Extension] Không khởi tạo được widget:", error));;
+})().catch(error => console.error("[TTS-widget Extension] Không khởi tạo được widget:", error));
